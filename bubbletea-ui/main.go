@@ -1,13 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
-	"os"
+	"log"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/ybbus/jsonrpc/v3"
 )
 
 type keyMap struct {
@@ -116,8 +118,24 @@ func (m model) View() tea.View {
 }
 
 func main() {
-	if _, err := tea.NewProgram(newModel()).Run(); err != nil {
-		fmt.Printf("Could not start program\n%v\n", err)
-		os.Exit(1)
+	// cacheDir, err := os.UserCacheDir()
+	// if err != nil {
+	// 	log.Fatalf("Error getting xdg cache: %s", err)
+	// }
+
+	rpcClient := jsonrpc.NewClient("http://localhost:8888")
+
+	ctx := context.Background()
+	var resp map[string]any
+
+	if err := rpcClient.CallFor(ctx, &resp, "openPortfolio", []int{1}); err != nil {
+		log.Fatalf("RPC error: %v", err)
 	}
+
+	fmt.Printf("%#v\n", resp)
+
+	// if _, err := tea.NewProgram(newModel()).Run(); err != nil {
+	// 	fmt.Printf("Could not start program\n%v\n", err)
+	// 	os.Exit(1)
+	// }
 }
