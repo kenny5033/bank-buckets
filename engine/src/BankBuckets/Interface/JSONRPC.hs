@@ -41,6 +41,8 @@ jsonRPCApp repo req respond
             mapM (rpcGetPortfolio repo) (fromJSON params :: Result GetPortfolioRequest) >>= jsonRPCRespond rid
           "openPortfolio" ->
             mapM (rpcOpenPortfolio repo) (fromJSON params :: Result OpenPortfolioRequest) >>= jsonRPCRespond rid
+          "deposit" ->
+            mapM (rpcDeposit repo) (fromJSON params :: Result DepositRequest) >>= jsonRPCRespond rid
           _ -> jsonRPCFailure (-32600, "Invalid method", Nothing :: Maybe String)
   where
     jsonRPCSuccess :: (ToJSON r) => JSONRPCID -> r -> IO ResponseReceived
@@ -74,35 +76,48 @@ data JSONRPCErrorResponse d = JSONRPCErrorResponse
 instance (ToJSON d) => ToJSON (JSONRPCErrorResponse d) where
   toJSON r = object ["code" .= r.code, "message" .= r.message, "data" .= r.data']
 
-instance (FromJSON d) => FromJSON (JSONRPCErrorResponse d) where
-  parseJSON =
-    withObject "JSONRPCErrorResponse" $ \v ->
-      JSONRPCErrorResponse <$> v .: "code" <*> v .: "message" <*> v .:? "data"
+-- instance (FromJSON d) => FromJSON (JSONRPCErrorResponse d) where
+--   parseJSON =
+--     withObject "JSONRPCErrorResponse" $ \v ->
+--       JSONRPCErrorResponse <$> v .: "code" <*> v .: "message" <*> v .:? "data"
 
-data JSONRPCResponse r = JSONRPCResponse
-  { jsonrpc :: String,
-    result :: Maybe r,
-    error :: Maybe (JSONRPCErrorResponse r),
-    id :: JSONRPCID
-  }
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+data JSONRPCResponse r
+  = JSONRPCResponse
+      { result :: r,
+        id :: JSONRPCID
+      }
+  | JSONRPCFailureResponse
+      { error :: JSONRPCErrorResponse r,
+        id :: JSONRPCID
+      }
+  deriving (Show, Eq, Generic)
+
+instance (ToJSON r) => ToJSON (JSONRPCResponse r) where
+  toJSON r = case r of
+    JSONRPCResponse {result, id = id'} ->
+      object
+        [ "jsonrpc" .= ("2.0" :: String),
+          "result" .= result,
+          "id" .= id'
+        ]
+    JSONRPCFailureResponse {error = error', id = id'} ->
+      object
+        [ "jsonrpc" .= ("2.0" :: String),
+          "error" .= error',
+          "id" .= id'
+        ]
 
 newJSONRPCSuccessResponse :: (ToJSON r) => JSONRPCID -> r -> JSONRPCResponse r
 newJSONRPCSuccessResponse rid r =
   JSONRPCResponse
-    { jsonrpc = "2.0",
-      result = Just r,
-      error = Nothing,
+    { result = r,
       id = rid
     }
 
 newJSONRPCFailureResponse :: (ToJSON r) => (Int, String, Maybe r) -> JSONRPCResponse r
 newJSONRPCFailureResponse (code, msg, r) =
-  JSONRPCResponse
-    { jsonrpc = "2.0",
-      result =
-        Nothing,
-      error = Just JSONRPCErrorResponse {code = code, message = msg, data' = r},
+  JSONRPCFailureResponse
+    { error = JSONRPCErrorResponse {code = code, message = msg, data' = r},
       id = Nothing
     }
 

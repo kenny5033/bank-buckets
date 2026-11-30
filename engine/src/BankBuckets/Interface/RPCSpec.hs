@@ -9,6 +9,8 @@ module BankBuckets.Interface.RPCSpec
     rpcGetPortfolio,
     OpenPortfolioRequest (..),
     rpcOpenPortfolio,
+    DepositRequest (..),
+    rpcDeposit,
   )
 where
 
@@ -16,18 +18,12 @@ import BankBuckets.Domain.Bucket
 import BankBuckets.Domain.Portfolio
 import Control.Lens
 import Data.Aeson
+import Data.Fixed
 import GHC.Generics
 import Text.Printf
 
 newtype PingRequest = PingRequest (Maybe [Value])
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
-rpcGetPortfolioRoot :: (PortfolioRepo r) => r -> Int -> IO (Either String Bucket)
-rpcGetPortfolioRoot repo pId = do
-  maybePortfolio <- readPortfolio repo pId
-  pure $ case maybePortfolio of
-    Nothing -> Left $ printf "Couldn't find portfolio id = %d" pId
-    Just portfolio -> Right $ portfolio ^. portfolioRootBucket
 
 data AddBucketRequest = AddBucketRequest
   { pId :: Int,
@@ -38,12 +34,8 @@ data AddBucketRequest = AddBucketRequest
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 data AddBucketResponse
-  = AddBucketSuccess
-      { newRootBucket :: Bucket
-      }
-  | AddBucketFailure
-      { message :: String
-      }
+  = AddBucketSuccess Bucket
+  | AddBucketFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 rpcAddBucket :: (PortfolioRepo r) => r -> AddBucketRequest -> IO AddBucketResponse
@@ -73,9 +65,7 @@ data GetPortfolioResponse
       { rootBucket :: Bucket,
         id :: Int
       }
-  | GetPortfolioFailure
-      { message :: String
-      }
+  | GetPortfolioFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 rpcGetPortfolio :: (PortfolioRepo r) => r -> GetPortfolioRequest -> IO GetPortfolioResponse
@@ -100,9 +90,7 @@ data OpenPortfolioResponse
       { rootBucket :: Bucket,
         id :: Int
       }
-  | OpenPortfolioFailure
-      { message :: String
-      }
+  | OpenPortfolioFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 rpcOpenPortfolio :: (PortfolioRepo r) => r -> OpenPortfolioRequest -> IO OpenPortfolioResponse
@@ -115,3 +103,27 @@ rpcOpenPortfolio repo _ = do
         { rootBucket = portfolio ^. portfolioRootBucket,
           id = pId
         }
+
+data DepositRequest = DepositRequest
+  { pId :: Int,
+    amount :: Centi
+  }
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+data DepositResponse = DepositSuccess Bucket | DepositFailure String
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+rpcDeposit :: (PortfolioRepo r) => r -> DepositRequest -> IO DepositResponse
+rpcDeposit repo DepositRequest {pId, amount} = do
+  maybeRoot <- rpcGetPortfolioRoot repo pId
+  let newRoot = (\r -> depositIntoBucket r (== r) amount) <$> maybeRoot
+  pure $ case newRoot of
+    Left err -> DepositFailure err
+    Right root -> DepositSuccess root
+
+rpcGetPortfolioRoot :: (PortfolioRepo r) => r -> Int -> IO (Either String Bucket)
+rpcGetPortfolioRoot repo pId = do
+  maybePortfolio <- readPortfolio repo pId
+  pure $ case maybePortfolio of
+    Nothing -> Left $ printf "Couldn't find portfolio id = %d" pId
+    Just portfolio -> Right $ portfolio ^. portfolioRootBucket
