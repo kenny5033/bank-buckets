@@ -7,7 +7,8 @@ module BankBuckets.Interface.JSONRPC (runJSONRPC) where
 
 import BankBuckets.Domain.Portfolio
 import BankBuckets.Interface.Common
-import BankBuckets.Interface.RPCSpec
+import BankBuckets.Interface.RPCSpec.Contract
+import BankBuckets.Interface.RPCSpec.Handlers
 import Data.Aeson
 import GHC.Generics
 import GHC.IO
@@ -79,11 +80,6 @@ data JSONRPCErrorResponse d = JSONRPCErrorResponse
 
 instance (ToJSON d) => ToJSON (JSONRPCErrorResponse d) where
   toJSON r = object ["code" .= r.code, "message" .= r.message, "data" .= r.data']
-
--- instance (FromJSON d) => FromJSON (JSONRPCErrorResponse d) where
---   parseJSON =
---     withObject "JSONRPCErrorResponse" $ \v ->
---       JSONRPCErrorResponse <$> v .: "code" <*> v .: "message" <*> v .:? "data"
 
 data JSONRPCResponse r
   = JSONRPCResponse

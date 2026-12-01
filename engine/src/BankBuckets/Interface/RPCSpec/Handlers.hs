@@ -1,47 +1,20 @@
-{-# LANGUAGE DeriveAnyClass #-}
-{-# LANGUAGE DuplicateRecordFields #-}
-
-module BankBuckets.Interface.RPCSpec
-  ( PingRequest (..),
-    AddBucketRequest (..),
-    rpcAddBucket,
-    GetPortfolioRequest (..),
-    rpcGetPortfolio,
-    OpenPortfolioRequest (..),
-    rpcOpenPortfolio,
-    DepositRequest (..),
-    rpcDeposit,
-    WithdrawRequest (..),
+module BankBuckets.Interface.RPCSpec.Handlers
+  ( rpcInterBucketTransaction,
     rpcWithdraw,
-    InterBucketTransactionRequest (..),
-    rpcInterBucketTransaction,
+    rpcDeposit,
+    rpcOpenPortfolio,
+    rpcAddBucket,
+    rpcGetPortfolio,
   )
 where
 
 import BankBuckets.Commands.Bucket
 import BankBuckets.Domain.Bucket
 import BankBuckets.Domain.Portfolio
+import BankBuckets.Interface.RPCSpec.Contract
+import BankBuckets.Interface.RPCSpec.Utils
 import Control.Lens
-import Data.Aeson
-import Data.Fixed
-import GHC.Generics
 import Text.Printf
-
-newtype PingRequest = PingRequest (Maybe [Value])
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
-data AddBucketRequest = AddBucketRequest
-  { pId :: Int,
-    parentName :: String,
-    name :: String,
-    portion :: Float
-  }
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
-data AddBucketResponse
-  = AddBucketSuccess Bucket
-  | AddBucketFailure String
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 rpcAddBucket :: (PortfolioRepo r) => r -> AddBucketRequest -> IO AddBucketResponse
 rpcAddBucket repo AddBucketRequest {pId, parentName, name, portion} = do
@@ -49,7 +22,7 @@ rpcAddBucket repo AddBucketRequest {pId, parentName, name, portion} = do
   let maybeNewRoot = maybeRoot >>= (\root -> getParent root >>= addToParent root)
   pure $ case maybeNewRoot of
     Left err -> AddBucketFailure err
-    Right newRoot -> AddBucketSuccess newRoot
+    Right newRoot -> AddBucketSuccess $ serializeBucket newRoot
   where
     getParent :: Bucket -> Either String Bucket
     getParent root = do
@@ -62,17 +35,6 @@ rpcAddBucket repo AddBucketRequest {pId, parentName, name, portion} = do
     addToParent :: Bucket -> Bucket -> Either String Bucket
     addToParent root parent = newBucket name portion >>= addSubBucket root (== parent)
 
-newtype GetPortfolioRequest = GetPortfolioRequest Int
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
-data GetPortfolioResponse
-  = GetPortfolioSuccess
-      { rootBucket :: Bucket,
-        id :: Int
-      }
-  | GetPortfolioFailure String
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
 rpcGetPortfolio :: (PortfolioRepo r) => r -> GetPortfolioRequest -> IO GetPortfolioResponse
 rpcGetPortfolio repo (GetPortfolioRequest id') = do
   maybePortfolio <- readPortfolio repo id'
@@ -83,20 +45,9 @@ rpcGetPortfolio repo (GetPortfolioRequest id') = do
       Just pId ->
         if pId == id'
           then
-            GetPortfolioSuccess (portfolio ^. portfolioRootBucket) pId
+            GetPortfolioSuccess (serializeBucket $ portfolio ^. portfolioRootBucket) pId
           else
             GetPortfolioFailure "Couldn't match requested portfolio to found portfolio"
-
-newtype OpenPortfolioRequest = OpenPortfolioRequest ()
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
-data OpenPortfolioResponse
-  = OpenPortfolioSuccess
-      { rootBucket :: Bucket,
-        id :: Int
-      }
-  | OpenPortfolioFailure String
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 rpcOpenPortfolio :: (PortfolioRepo r) => r -> OpenPortfolioRequest -> IO OpenPortfolioResponse
 rpcOpenPortfolio repo _ = do
@@ -105,18 +56,9 @@ rpcOpenPortfolio repo _ = do
     Nothing -> OpenPortfolioFailure "Could not associate id with new portfolio"
     Just pId ->
       OpenPortfolioSuccess
-        { rootBucket = portfolio ^. portfolioRootBucket,
+        { rootBucket = serializeBucket $ portfolio ^. portfolioRootBucket,
           id = pId
         }
-
-data DepositRequest = DepositRequest
-  { pId :: Int,
-    amount :: Centi
-  }
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
-data DepositResponse = DepositSuccess Bucket | DepositFailure String
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 rpcDeposit :: (PortfolioRepo r) => r -> DepositRequest -> IO DepositResponse
 rpcDeposit repo DepositRequest {pId, amount} = do
@@ -124,17 +66,7 @@ rpcDeposit repo DepositRequest {pId, amount} = do
   let newRoot = (\r -> depositIntoBucket r (== r) amount) <$> maybeRoot
   pure $ case newRoot of
     Left err -> DepositFailure err
-    Right root -> DepositSuccess root
-
-data WithdrawRequest = WithdrawRequest
-  { pId :: Int,
-    targetBucketName :: String,
-    amount :: Centi
-  }
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
-data WithdrawResponse = WithdrawSuccess Bucket | WithdrawFailure String
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+    Right root -> DepositSuccess $ serializeBucket root
 
 rpcWithdraw :: (PortfolioRepo r) => r -> WithdrawRequest -> IO WithdrawResponse
 rpcWithdraw repo WithdrawRequest {pId, targetBucketName, amount} = do
@@ -142,18 +74,7 @@ rpcWithdraw repo WithdrawRequest {pId, targetBucketName, amount} = do
   let newRoot = (\r -> withdrawFromBucket r ((== targetBucketName) . (^. bucketName)) amount) <$> maybeRoot
   pure $ case newRoot of
     Left err -> WithdrawFailure err
-    Right root -> WithdrawSuccess root
-
-data InterBucketTransactionRequest = InterBucketTransactionRequest
-  { pId :: Int,
-    fromBucketName :: String,
-    toBucketName :: String,
-    amount :: Centi
-  }
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
-
-data InterBucketTransactionResponse = InterBucketTransactionSuccess Bucket | InterBucketTransactionFailure String
-  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+    Right root -> WithdrawSuccess $ serializeBucket root
 
 rpcInterBucketTransaction ::
   (PortfolioRepo r) =>
@@ -170,12 +91,7 @@ rpcInterBucketTransaction repo InterBucketTransactionRequest {pId, fromBucketNam
       case (maybeFrom, maybeTo) of
         (Just fromB, Just toB) ->
           InterBucketTransactionSuccess $
-            doInterBucketTransaction root (fromB, toB) amount
-        _ -> InterBucketTransactionFailure "Couldn't find from and / or to buckets"
-
-rpcGetPortfolioRoot :: (PortfolioRepo r) => r -> Int -> IO (Either String Bucket)
-rpcGetPortfolioRoot repo pId = do
-  maybePortfolio <- readPortfolio repo pId
-  pure $ case maybePortfolio of
-    Nothing -> Left $ printf "Couldn't find portfolio id = %d" pId
-    Just portfolio -> Right $ portfolio ^. portfolioRootBucket
+            serializeBucket $
+              doInterBucketTransaction root (fromB, toB) amount
+        (Nothing, _) -> InterBucketTransactionFailure $ "Couldn't find from-bucket by name " ++ fromBucketName
+        (_, Nothing) -> InterBucketTransactionFailure $ "Couldn't find to-bucket by name " ++ toBucketName
