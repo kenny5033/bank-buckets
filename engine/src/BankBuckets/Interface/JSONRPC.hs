@@ -35,14 +35,18 @@ jsonRPCApp repo req respond
         Right JSONRPCRequest {method, id = rid, params} -> case method of
           "ping" ->
             mapM (\r -> pure $ object ["pong" .= r]) (fromJSON params :: Result PingRequest) >>= jsonRPCRespond rid
-          "addBucket" ->
-            mapM (rpcAddBucket repo) (fromJSON params :: Result AddBucketRequest) >>= jsonRPCRespond rid
           "getPortfolio" ->
             mapM (rpcGetPortfolio repo) (fromJSON params :: Result GetPortfolioRequest) >>= jsonRPCRespond rid
           "openPortfolio" ->
             mapM (rpcOpenPortfolio repo) (fromJSON params :: Result OpenPortfolioRequest) >>= jsonRPCRespond rid
+          "addBucket" ->
+            mapM (rpcAddBucket repo) (fromJSON params :: Result AddBucketRequest) >>= jsonRPCRespond rid
           "deposit" ->
             mapM (rpcDeposit repo) (fromJSON params :: Result DepositRequest) >>= jsonRPCRespond rid
+          "withdraw" ->
+            mapM (rpcWithdraw repo) (fromJSON params :: Result WithdrawRequest) >>= jsonRPCRespond rid
+          "interBucketTransaction" ->
+            mapM (rpcInterBucketTransaction repo) (fromJSON params :: Result InterBucketTransactionRequest) >>= jsonRPCRespond rid
           _ -> jsonRPCFailure (-32600, "Invalid method", Nothing :: Maybe String)
   where
     jsonRPCSuccess :: (ToJSON r) => JSONRPCID -> r -> IO ResponseReceived

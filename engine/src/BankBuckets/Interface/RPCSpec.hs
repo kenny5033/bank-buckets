@@ -11,9 +11,14 @@ module BankBuckets.Interface.RPCSpec
     rpcOpenPortfolio,
     DepositRequest (..),
     rpcDeposit,
+    WithdrawRequest (..),
+    rpcWithdraw,
+    InterBucketTransactionRequest (..),
+    rpcInterBucketTransaction,
   )
 where
 
+import BankBuckets.Commands.Bucket
 import BankBuckets.Domain.Bucket
 import BankBuckets.Domain.Portfolio
 import Control.Lens
@@ -120,6 +125,53 @@ rpcDeposit repo DepositRequest {pId, amount} = do
   pure $ case newRoot of
     Left err -> DepositFailure err
     Right root -> DepositSuccess root
+
+data WithdrawRequest = WithdrawRequest
+  { pId :: Int,
+    targetBucketName :: String,
+    amount :: Centi
+  }
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+data WithdrawResponse = WithdrawSuccess Bucket | WithdrawFailure String
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+rpcWithdraw :: (PortfolioRepo r) => r -> WithdrawRequest -> IO WithdrawResponse
+rpcWithdraw repo WithdrawRequest {pId, targetBucketName, amount} = do
+  maybeRoot <- rpcGetPortfolioRoot repo pId
+  let newRoot = (\r -> withdrawFromBucket r ((== targetBucketName) . (^. bucketName)) amount) <$> maybeRoot
+  pure $ case newRoot of
+    Left err -> WithdrawFailure err
+    Right root -> WithdrawSuccess root
+
+data InterBucketTransactionRequest = InterBucketTransactionRequest
+  { pId :: Int,
+    fromBucketName :: String,
+    toBucketName :: String,
+    amount :: Centi
+  }
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+data InterBucketTransactionResponse = InterBucketTransactionSuccess Bucket | InterBucketTransactionFailure String
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+rpcInterBucketTransaction ::
+  (PortfolioRepo r) =>
+  r ->
+  InterBucketTransactionRequest ->
+  IO InterBucketTransactionResponse
+rpcInterBucketTransaction repo InterBucketTransactionRequest {pId, fromBucketName, toBucketName, amount} = do
+  maybeRoot <- rpcGetPortfolioRoot repo pId
+  pure $ case maybeRoot of
+    Left err -> InterBucketTransactionFailure err
+    Right root -> do
+      let maybeFrom = findBucket root ((== fromBucketName) . (^. bucketName))
+      let maybeTo = findBucket root ((== toBucketName) . (^. bucketName))
+      case (maybeFrom, maybeTo) of
+        (Just fromB, Just toB) ->
+          InterBucketTransactionSuccess $
+            doInterBucketTransaction root (fromB, toB) amount
+        _ -> InterBucketTransactionFailure "Couldn't find from and / or to buckets"
 
 rpcGetPortfolioRoot :: (PortfolioRepo r) => r -> Int -> IO (Either String Bucket)
 rpcGetPortfolioRoot repo pId = do
