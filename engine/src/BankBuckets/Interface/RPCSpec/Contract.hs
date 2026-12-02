@@ -18,9 +18,7 @@ data AddBucketRequest = AddBucketRequest
   }
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
-data AddBucketResponse
-  = AddBucketSuccess BucketMessage
-  | AddBucketFailure String
+data AddBucketResponse = AddBucketSuccess | AddBucketFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 newtype GetPortfolioRequest = GetPortfolioRequest Int
@@ -29,7 +27,7 @@ newtype GetPortfolioRequest = GetPortfolioRequest Int
 data GetPortfolioResponse
   = GetPortfolioSuccess
       { rootBucket :: BucketMessage,
-        id :: Int
+        pId :: Int
       }
   | GetPortfolioFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
@@ -40,7 +38,7 @@ newtype OpenPortfolioRequest = OpenPortfolioRequest ()
 data OpenPortfolioResponse
   = OpenPortfolioSuccess
       { rootBucket :: BucketMessage,
-        id :: Int
+        pId :: Int
       }
   | OpenPortfolioFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
@@ -51,7 +49,7 @@ data DepositRequest = DepositRequest
   }
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
-data DepositResponse = DepositSuccess BucketMessage | DepositFailure String
+data DepositResponse = DepositSuccess | DepositFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 data WithdrawRequest = WithdrawRequest
@@ -61,7 +59,7 @@ data WithdrawRequest = WithdrawRequest
   }
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
-data WithdrawResponse = WithdrawSuccess BucketMessage | WithdrawFailure String
+data WithdrawResponse = WithdrawSuccess | WithdrawFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 data InterBucketTransactionRequest = InterBucketTransactionRequest
@@ -72,7 +70,27 @@ data InterBucketTransactionRequest = InterBucketTransactionRequest
   }
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
-data InterBucketTransactionResponse = InterBucketTransactionSuccess BucketMessage | InterBucketTransactionFailure String
+data InterBucketTransactionResponse = InterBucketTransactionSuccess | InterBucketTransactionFailure String
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+data DeleteBucketRequest = DeleteBucketRequest
+  { pId :: Int,
+    targetBucketName :: String
+  }
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+data DeleteBucketResponse = DeleteBucketSuccess | DeleteBucketFailure String
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+data UpdateBucketRequest = UpdateBucketRequest
+  { pId :: Int,
+    targetBucketName :: String,
+    newName :: Maybe String,
+    newPortion :: Maybe Float
+  }
+  deriving (Show, Eq, Generic, ToJSON, FromJSON)
+
+data UpdateBucketResponse = UpdateBucketSuccess | UpdateBucketFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 data BucketMessage = BucketMessage

@@ -1,4 +1,4 @@
-module BankBuckets.Interface.RPCSpec.Utils (rpcGetPortfolioRoot, serializeBucket) where
+module BankBuckets.Interface.RPCSpec.Utils (loadPortfolio, serializeBucket, handlePortfolio) where
 
 import BankBuckets.Domain.Bucket
 import BankBuckets.Domain.Portfolio
@@ -6,12 +6,17 @@ import BankBuckets.Interface.RPCSpec.Contract
 import Control.Lens
 import Text.Printf
 
-rpcGetPortfolioRoot :: (PortfolioRepo r) => r -> Int -> IO (Either String Bucket)
-rpcGetPortfolioRoot repo pId = do
+loadPortfolio :: (PortfolioRepo r) => r -> Int -> IO (Either String Portfolio)
+loadPortfolio repo pId = do
   maybePortfolio <- readPortfolio repo pId
   pure $ case maybePortfolio of
     Nothing -> Left $ printf "Couldn't find portfolio id = %d" pId
-    Just portfolio -> Right $ portfolio ^. portfolioRootBucket
+    Just portfolio -> Right portfolio
+
+handlePortfolio :: (Bucket -> Either String Bucket) -> Portfolio -> Either String Portfolio
+handlePortfolio handleRoot portfolio = do
+  newRoot <- handleRoot $ portfolio ^. portfolioRootBucket
+  pure $ portfolio & portfolioRootBucket .~ newRoot
 
 serializeBucket :: Bucket -> BucketMessage
 serializeBucket b =

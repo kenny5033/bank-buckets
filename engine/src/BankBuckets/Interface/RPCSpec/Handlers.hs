@@ -18,11 +18,12 @@ import Text.Printf
 
 rpcAddBucket :: (PortfolioRepo r) => r -> AddBucketRequest -> IO AddBucketResponse
 rpcAddBucket repo AddBucketRequest {pId, parentName, name, portion} = do
-  maybeRoot <- rpcGetPortfolioRoot repo pId
-  let maybeNewRoot = maybeRoot >>= (\root -> getParent root >>= addToParent root)
-  pure $ case maybeNewRoot of
-    Left err -> AddBucketFailure err
-    Right newRoot -> AddBucketSuccess $ serializeBucket newRoot
+  maybePortfolio <- loadPortfolio repo pId
+  case maybePortfolio >>= handlePortfolio handleRoot of
+    Right updatedPortfolio -> do
+      _ <- upsertPortfolio repo updatedPortfolio
+      pure AddBucketSuccess
+    Left err -> pure $ AddBucketFailure err
   where
     getParent :: Bucket -> Either String Bucket
     getParent root = do
@@ -34,6 +35,9 @@ rpcAddBucket repo AddBucketRequest {pId, parentName, name, portion} = do
 
     addToParent :: Bucket -> Bucket -> Either String Bucket
     addToParent root parent = newBucket name portion >>= addSubBucket root (== parent)
+
+    handleRoot :: Bucket -> Either String Bucket
+    handleRoot root = getParent root >>= addToParent root
 
 rpcGetPortfolio :: (PortfolioRepo r) => r -> GetPortfolioRequest -> IO GetPortfolioResponse
 rpcGetPortfolio repo (GetPortfolioRequest id') = do
@@ -57,24 +61,32 @@ rpcOpenPortfolio repo _ = do
     Just pId ->
       OpenPortfolioSuccess
         { rootBucket = serializeBucket $ portfolio ^. portfolioRootBucket,
-          id = pId
+          pId = pId
         }
 
 rpcDeposit :: (PortfolioRepo r) => r -> DepositRequest -> IO DepositResponse
 rpcDeposit repo DepositRequest {pId, amount} = do
-  maybeRoot <- rpcGetPortfolioRoot repo pId
-  let newRoot = (\r -> depositIntoBucket r (== r) amount) <$> maybeRoot
-  pure $ case newRoot of
-    Left err -> DepositFailure err
-    Right root -> DepositSuccess $ serializeBucket root
+  maybePortfolio <- loadPortfolio repo pId
+  case maybePortfolio >>= handlePortfolio handleRoot of
+    Right updatedPortfolio -> do
+      _ <- upsertPortfolio repo updatedPortfolio
+      pure DepositSuccess
+    Left err -> pure $ DepositFailure err
+  where
+    handleRoot :: Bucket -> Either String Bucket
+    handleRoot root = pure $ depositIntoBucket root (== root) amount
 
 rpcWithdraw :: (PortfolioRepo r) => r -> WithdrawRequest -> IO WithdrawResponse
 rpcWithdraw repo WithdrawRequest {pId, targetBucketName, amount} = do
-  maybeRoot <- rpcGetPortfolioRoot repo pId
-  let newRoot = (\r -> withdrawFromBucket r ((== targetBucketName) . (^. bucketName)) amount) <$> maybeRoot
-  pure $ case newRoot of
-    Left err -> WithdrawFailure err
-    Right root -> WithdrawSuccess $ serializeBucket root
+  maybePortfolio <- loadPortfolio repo pId
+  case maybePortfolio >>= handlePortfolio handleRoot of
+    Right updatedPortfolio -> do
+      _ <- upsertPortfolio repo updatedPortfolio
+      pure WithdrawSuccess
+    Left err -> pure $ WithdrawFailure err
+  where
+    handleRoot :: Bucket -> Either String Bucket
+    handleRoot root = pure $ withdrawFromBucket root ((== targetBucketName) . (^. bucketName)) amount
 
 rpcInterBucketTransaction ::
   (PortfolioRepo r) =>
@@ -82,16 +94,18 @@ rpcInterBucketTransaction ::
   InterBucketTransactionRequest ->
   IO InterBucketTransactionResponse
 rpcInterBucketTransaction repo InterBucketTransactionRequest {pId, fromBucketName, toBucketName, amount} = do
-  maybeRoot <- rpcGetPortfolioRoot repo pId
-  pure $ case maybeRoot of
-    Left err -> InterBucketTransactionFailure err
-    Right root -> do
+  maybePortfolio <- loadPortfolio repo pId
+  case maybePortfolio >>= handlePortfolio handleRoot of
+    Right updatedPortfolio -> do
+      _ <- upsertPortfolio repo updatedPortfolio
+      pure InterBucketTransactionSuccess
+    Left err -> pure $ InterBucketTransactionFailure err
+  where
+    handleRoot :: Bucket -> Either String Bucket
+    handleRoot root = do
       let maybeFrom = findBucket root ((== fromBucketName) . (^. bucketName))
       let maybeTo = findBucket root ((== toBucketName) . (^. bucketName))
       case (maybeFrom, maybeTo) of
-        (Just fromB, Just toB) ->
-          InterBucketTransactionSuccess $
-            serializeBucket $
-              doInterBucketTransaction root (fromB, toB) amount
-        (Nothing, _) -> InterBucketTransactionFailure $ "Couldn't find from-bucket by name " ++ fromBucketName
-        (_, Nothing) -> InterBucketTransactionFailure $ "Couldn't find to-bucket by name " ++ toBucketName
+        (Just fromB, Just toB) -> do pure $ doInterBucketTransaction root (fromB, toB) amount
+        (Nothing, _) -> Left $ "Couldn't find from-bucket by name " ++ fromBucketName
+        (_, Nothing) -> Left $ "Couldn't find to-bucket by name " ++ toBucketName
