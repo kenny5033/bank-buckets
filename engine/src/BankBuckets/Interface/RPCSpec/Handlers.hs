@@ -5,6 +5,8 @@ module BankBuckets.Interface.RPCSpec.Handlers
     rpcOpenPortfolio,
     rpcAddBucket,
     rpcGetPortfolio,
+    rpcDeleteBucket,
+    rpcUpdateBucket,
   )
 where
 
@@ -14,6 +16,7 @@ import BankBuckets.Domain.Portfolio
 import BankBuckets.Interface.RPCSpec.Contract
 import BankBuckets.Interface.RPCSpec.Utils
 import Control.Lens
+import Data.Maybe
 import Text.Printf
 
 rpcAddBucket :: (PortfolioRepo r) => r -> AddBucketRequest -> IO AddBucketResponse
@@ -109,3 +112,37 @@ rpcInterBucketTransaction repo InterBucketTransactionRequest {pId, fromBucketNam
         (Just fromB, Just toB) -> do pure $ doInterBucketTransaction root (fromB, toB) amount
         (Nothing, _) -> Left $ "Couldn't find from-bucket by name " ++ fromBucketName
         (_, Nothing) -> Left $ "Couldn't find to-bucket by name " ++ toBucketName
+
+rpcDeleteBucket :: (PortfolioRepo r) => r -> DeleteBucketRequest -> IO DeleteBucketResponse
+rpcDeleteBucket repo DeleteBucketRequest {pId, targetBucketName} = do
+  maybePortfolio <- loadPortfolio repo pId
+  case maybePortfolio >>= handlePortfolio handleRoot of
+    Right updatedPortfolio -> do
+      _ <- upsertPortfolio repo updatedPortfolio
+      pure DeleteBucketSuccess
+    Left err -> pure $ DeleteBucketFailure err
+  where
+    handleRoot :: Bucket -> Either String Bucket
+    handleRoot root = pure $ deleteBucket root ((== targetBucketName) . (^. bucketName))
+
+rpcUpdateBucket :: (PortfolioRepo r) => r -> UpdateBucketRequest -> IO UpdateBucketResponse
+rpcUpdateBucket repo UpdateBucketRequest {pId, targetBucketName, newName, newPortion} = do
+  maybePortfolio <- loadPortfolio repo pId
+  case maybePortfolio >>= handlePortfolio handleRoot of
+    Right updatedPortfolio -> do
+      _ <- upsertPortfolio repo updatedPortfolio
+      pure UpdateBucketSuccess
+    Left err -> pure $ UpdateBucketFailure err
+  where
+    handleRoot :: Bucket -> Either String Bucket
+    handleRoot root = do
+      let maybeTargetBucket = findBucket root ((== targetBucketName) . (^. bucketName))
+      case maybeTargetBucket of
+        Just targetBucket -> do
+          let fallbackName = targetBucket ^. bucketName
+          let fallbackPortion = targetBucket ^. bucketPortion
+          updateSubBucket
+            root
+            (== targetBucket)
+            (fromMaybe fallbackName newName, fromMaybe fallbackPortion newPortion)
+        Nothing -> Left $ "Couldn't find bucket by name " ++ targetBucketName

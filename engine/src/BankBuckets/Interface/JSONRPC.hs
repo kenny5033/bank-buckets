@@ -48,6 +48,10 @@ jsonRPCApp repo req respond
             mapM (rpcWithdraw repo) (fromJSON params :: Result WithdrawRequest) >>= jsonRPCRespond rid
           "interBucketTransaction" ->
             mapM (rpcInterBucketTransaction repo) (fromJSON params :: Result InterBucketTransactionRequest) >>= jsonRPCRespond rid
+          "deleteBucket" ->
+            mapM (rpcDeleteBucket repo) (fromJSON params :: Result DeleteBucketRequest) >>= jsonRPCRespond rid
+          "updateBucket" ->
+            mapM (rpcUpdateBucket repo) (fromJSON params :: Result UpdateBucketRequest) >>= jsonRPCRespond rid
           _ -> jsonRPCFailure (-32600, "Invalid method", Nothing :: Maybe String)
   where
     jsonRPCSuccess :: (ToJSON r) => JSONRPCID -> r -> IO ResponseReceived
