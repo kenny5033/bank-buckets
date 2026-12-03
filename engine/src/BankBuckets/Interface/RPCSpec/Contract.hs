@@ -97,6 +97,8 @@ data BucketMessage = BucketMessage
   { name :: String,
     amount :: Centi,
     portion :: Float,
+    parentalPortion :: Float,
+    parentalAmount :: Centi,
     subBuckets :: [BucketMessage]
   }
   deriving (Show, Eq, Generic, ToJSON, FromJSON)

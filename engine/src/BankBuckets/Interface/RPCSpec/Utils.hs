@@ -24,5 +24,7 @@ serializeBucket b =
     { name = b ^. bucketName,
       amount = b ^. bucketAmount,
       portion = b ^. bucketPortion,
+      parentalPortion = b ^. bucketParentalPortion,
+      parentalAmount = b ^. bucketParentalAmount,
       subBuckets = map serializeBucket $ b ^. bucketSubBuckets
     }
