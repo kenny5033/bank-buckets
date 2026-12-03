@@ -10,6 +10,7 @@ import BankBuckets.Interface.Common
 import BankBuckets.Interface.RPCSpec.Contract
 import BankBuckets.Interface.RPCSpec.Handlers
 import Data.Aeson
+import Data.Maybe
 import GHC.Generics
 import GHC.IO
 import Network.HTTP.Types
@@ -33,26 +34,28 @@ jsonRPCApp repo req respond
       body <- strictRequestBody req
       case eitherDecode body :: Either String (JSONRPCRequest Value) of
         Left err -> jsonRPCFailure (-32700, "Parse error when parsing request", Just err)
-        Right JSONRPCRequest {method, id = rid, params} -> case method of
-          "ping" ->
-            mapM (\r -> pure $ object ["pong" .= r]) (fromJSON params :: Result PingRequest) >>= jsonRPCRespond rid
-          "getPortfolio" ->
-            mapM (rpcGetPortfolio repo) (fromJSON params :: Result GetPortfolioRequest) >>= jsonRPCRespond rid
-          "openPortfolio" ->
-            mapM (rpcOpenPortfolio repo) (fromJSON params :: Result OpenPortfolioRequest) >>= jsonRPCRespond rid
-          "addBucket" ->
-            mapM (rpcAddBucket repo) (fromJSON params :: Result AddBucketRequest) >>= jsonRPCRespond rid
-          "deposit" ->
-            mapM (rpcDeposit repo) (fromJSON params :: Result DepositRequest) >>= jsonRPCRespond rid
-          "withdraw" ->
-            mapM (rpcWithdraw repo) (fromJSON params :: Result WithdrawRequest) >>= jsonRPCRespond rid
-          "interBucketTransaction" ->
-            mapM (rpcInterBucketTransaction repo) (fromJSON params :: Result InterBucketTransactionRequest) >>= jsonRPCRespond rid
-          "deleteBucket" ->
-            mapM (rpcDeleteBucket repo) (fromJSON params :: Result DeleteBucketRequest) >>= jsonRPCRespond rid
-          "updateBucket" ->
-            mapM (rpcUpdateBucket repo) (fromJSON params :: Result UpdateBucketRequest) >>= jsonRPCRespond rid
-          _ -> jsonRPCFailure (-32600, "Invalid method", Nothing :: Maybe String)
+        Right JSONRPCRequest {method, id = rid, params = params'} ->
+          let params = fromMaybe Null params'
+           in case method of
+                "ping" ->
+                  mapM (\r -> pure $ object ["pong" .= r]) (fromJSON params :: Result PingRequest) >>= jsonRPCRespond rid
+                "getPortfolio" ->
+                  mapM (rpcGetPortfolio repo) (fromJSON params :: Result GetPortfolioRequest) >>= jsonRPCRespond rid
+                "openPortfolio" ->
+                  mapM (rpcOpenPortfolio repo) (fromJSON params :: Result OpenPortfolioRequest) >>= jsonRPCRespond rid
+                "addBucket" ->
+                  mapM (rpcAddBucket repo) (fromJSON params :: Result AddBucketRequest) >>= jsonRPCRespond rid
+                "deposit" ->
+                  mapM (rpcDeposit repo) (fromJSON params :: Result DepositRequest) >>= jsonRPCRespond rid
+                "withdraw" ->
+                  mapM (rpcWithdraw repo) (fromJSON params :: Result WithdrawRequest) >>= jsonRPCRespond rid
+                "interBucketTransaction" ->
+                  mapM (rpcInterBucketTransaction repo) (fromJSON params :: Result InterBucketTransactionRequest) >>= jsonRPCRespond rid
+                "deleteBucket" ->
+                  mapM (rpcDeleteBucket repo) (fromJSON params :: Result DeleteBucketRequest) >>= jsonRPCRespond rid
+                "updateBucket" ->
+                  mapM (rpcUpdateBucket repo) (fromJSON params :: Result UpdateBucketRequest) >>= jsonRPCRespond rid
+                _ -> jsonRPCFailure (-32600, "Invalid method", Nothing :: Maybe String)
   where
     jsonRPCSuccess :: (ToJSON r) => JSONRPCID -> r -> IO ResponseReceived
     jsonRPCSuccess id' = respond . jsonResp . toJSON . newJSONRPCSuccessResponse id'
@@ -70,7 +73,7 @@ type JSONRPCID = Maybe Integer
 data JSONRPCRequest r = JSONRPCRequest
   { jsonrpc :: String,
     method :: String,
-    params :: r,
+    params :: Maybe r,
     id :: JSONRPCID
   }
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
