@@ -21,7 +21,7 @@ data AddBucketRequest = AddBucketRequest
 data AddBucketResponse = AddBucketSuccess | AddBucketFailure String
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
-newtype GetPortfolioRequest = GetPortfolioRequest Int
+newtype GetPortfolioRequest = GetPortfolioRequest {id :: Int}
   deriving (Show, Eq, Generic, ToJSON, FromJSON)
 
 data GetPortfolioResponse
