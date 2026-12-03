@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 
+	"bankbuckets/bubbletea-ui/gen"
+
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
@@ -126,13 +128,13 @@ func main() {
 	rpcClient := jsonrpc.NewClient("http://localhost:8888")
 
 	ctx := context.Background()
-	var resp map[string]any
+	var resp gen.PingResponse
 
-	if err := rpcClient.CallFor(ctx, &resp, "openPortfolio", []int{1}); err != nil {
+	if err := rpcClient.CallFor(ctx, &resp, "ping", gen.PingRequest{"first", 100, struct{ Name string }{Name: "name"}}); err != nil {
 		log.Fatalf("RPC error: %v", err)
 	}
 
-	fmt.Printf("%#v\n", resp)
+	fmt.Printf("%#v\n", resp.Pong)
 
 	// if _, err := tea.NewProgram(newModel()).Run(); err != nil {
 	// 	fmt.Printf("Could not start program\n%v\n", err)

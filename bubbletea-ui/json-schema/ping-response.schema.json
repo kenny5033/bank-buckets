@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ping Response",
+  "description": "A ping response",
+  "type": "object",
+  "properties": {
+    "pong": {
+      "$ref": "ping-request.schema.json#"
+    }
+  }
+}
