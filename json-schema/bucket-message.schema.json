@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bucket Message",
+  "$ref": "#/$defs/BucketMessage",
+  "$defs": {
+    "BucketMessage": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "amount": {
+          "$ref": "common.schema.json#/$defs/Currency"
+        },
+        "parentalAmount": {
+          "$ref": "common.schema.json#/$defs/Currency"
+        },
+        "portion": {
+          "$ref": "common.schema.json#/$defs/Percentage"
+        },
+        "parentalPortion": {
+          "$ref": "common.schema.json#/$defs/Percentage"
+        },
+        "subBuckets": {
+          "type": "array",
+          "items": {
+            "$ref": "#"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "amount",
+        "portion",
+        "parentalPortion",
+        "parentalAmount"
+      ]
+    }
+  }
+}

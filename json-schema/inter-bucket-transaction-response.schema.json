@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Inter Bucket Transaction Response",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "InterBucketTransactionSuccess"
+        }
+      },
+      "required": [
+        "tag"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "InterBucketTransactionFailure"
+        },
+        "contents": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "contents"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Open Portfolio Response",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "OpenPortfolioSuccess"
+        },
+        "rootBucket": {
+          "$ref": "bucket-message.schema.json#"
+        },
+        "pId": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tag"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "OpenPortfolioFailure"
+        },
+        "contents": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "contents"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Update Bucket Response",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "UpdateBucketSuccess"
+        }
+      },
+      "required": [
+        "tag"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "UpdateBucketFailure"
+        },
+        "contents": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "contents"
+      ]
+    }
+  ]
+}

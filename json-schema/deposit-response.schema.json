@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deposit Response",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "DepositSuccess"
+        }
+      },
+      "required": [
+        "tag"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "DepositFailure"
+        },
+        "contents": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "contents"
+      ]
+    }
+  ]
+}

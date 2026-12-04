@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Update Bucket Request",
+  "type": "object",
+  "properties": {
+    "pId": {
+      "type": "integer"
+    },
+    "targetBucketName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "newName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "newPortion": {
+      "$ref": "common.schema.json#/$defs/Percentage"
+    }
+  },
+  "required": [
+    "pId",
+    "targetBucketName"
+  ]
+}

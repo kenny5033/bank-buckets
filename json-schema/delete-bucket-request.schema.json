@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Delete Bucket Request",
+  "type": "object",
+  "properties": {
+    "pId": {
+      "type": "integer"
+    },
+    "targetBucketName": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "required": [
+    "pId",
+    "targetBucketName"
+  ]
+}

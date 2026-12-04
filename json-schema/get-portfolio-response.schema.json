@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Get Portfolio Response",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "GetPortfolioSuccess"
+        },
+        "rootBucket": {
+          "$ref": "bucket-message.schema.json#"
+        },
+        "pId": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tag",
+        "rootBucket",
+        "pId"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "const": "GetPortfolioFailure"
+        },
+        "contents": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "contents"
+      ]
+    }
+  ]
+}

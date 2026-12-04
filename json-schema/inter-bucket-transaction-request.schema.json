@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Inter Bucket Transaction Request",
+  "type": "object",
+  "properties": {
+    "pId": {
+      "type": "integer"
+    },
+    "fromBucketName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "toBucketName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "amount": {
+      "$ref": "common.schema.json#/$defs/Currency"
+    }
+  },
+  "required": [
+    "pId",
+    "fromBucketName",
+    "toBucketName",
+    "amount"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Add Bucket Request",
+  "type": "object",
+  "properties": {
+    "pId": {
+      "type": "integer"
+    },
+    "parentName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "portion": {
+      "$ref": "common.schema.json#/$defs/Percentage"
+    }
+  },
+  "required": [
+    "pId",
+    "parentName",
+    "name",
+    "portion"
+  ]
+}

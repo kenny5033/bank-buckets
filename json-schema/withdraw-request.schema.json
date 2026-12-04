@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Withdraw Request",
+  "type": "object",
+  "properties": {
+    "pId": {
+      "type": "integer"
+    },
+    "targetBucketName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "amount": {
+      "$ref": "common.schema.json#/$defs/Currency"
+    }
+  },
+  "required": [
+    "pId",
+    "targetBucketName",
+    "amount"
+  ]
+}
