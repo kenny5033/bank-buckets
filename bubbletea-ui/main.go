@@ -128,13 +128,31 @@ func main() {
 	rpcClient := jsonrpc.NewClient("http://localhost:8888")
 
 	ctx := context.Background()
-	var resp gen.PingResponse
-
-	if err := rpcClient.CallFor(ctx, &resp, "ping", gen.PingRequest{"first", 100, struct{ Name string }{Name: "name"}}); err != nil {
+	var openResp gen.OpenPortfolioResponse
+	if err := rpcClient.CallFor(ctx, &openResp, "openPortfolio", gen.PingRequest{"first", 100, struct{ Name string }{Name: "name"}}); err != nil {
 		log.Fatalf("RPC error: %v", err)
 	}
+	if openResp.Tag == gen.OpenPortfolioFailure {
+		log.Fatalf("Failed to open portfolio: %s", *openResp.Contents)
+	}
 
-	fmt.Printf("%#v\n", resp.Pong)
+	var addResp gen.AddBucketResponse
+	if err := rpcClient.CallFor(ctx, &addResp, "addBucket", gen.AddBucketRequest{Name: "test", ParentName: "main", PID: 1, Portion: 50.5}); err != nil {
+		log.Fatalf("RPC error: %v", err)
+	}
+	if addResp.Tag == gen.AddBucketFailure {
+		log.Fatalf("Failed to add bucket: %s", *addResp.Contents)
+	}
+
+	var getResp gen.GetPortfolioResponse
+	if err := rpcClient.CallFor(ctx, &getResp, "getPortfolio", gen.GetPortfolioRequest{ID: 1}); err != nil {
+		log.Fatalf("RPC error: %v", err)
+	}
+	if getResp.Tag == gen.GetPortfolioFailure {
+		log.Fatalf("Failed to get portfolio: %s", *getResp.Contents)
+	}
+
+	fmt.Printf("%v\n", *getResp.RootBucket)
 
 	// if _, err := tea.NewProgram(newModel()).Run(); err != nil {
 	// 	fmt.Printf("Could not start program\n%v\n", err)
