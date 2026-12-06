@@ -10,8 +10,6 @@ import (
 )
 
 type Model struct {
-	width             int
-	height            int
 	bucket            *gen.BucketMessage
 	subBucketDisplays []Model
 	indent            int
@@ -60,4 +58,17 @@ func (m Model) View(selectedIndex int) string {
 	}
 
 	return strings.Join(bLines, "\n")
+}
+
+func (m Model) GetBucketInfoByIndex(index int) *gen.BucketMessage {
+	if m.index == index {
+		return m.bucket
+	}
+
+	for _, sub := range m.subBucketDisplays {
+		if res := sub.GetBucketInfoByIndex(index); res != nil {
+			return res
+		}
+	}
+	return nil
 }

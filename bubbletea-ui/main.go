@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"bankbuckets/bubbletea-ui/components/bucket_display"
+	"bankbuckets/bubbletea-ui/components/bucket_info"
 	"bankbuckets/bubbletea-ui/gen"
 
 	"charm.land/bubbles/v2/help"
@@ -45,6 +46,7 @@ type model struct {
 	isQuitting bool
 
 	rootBucketDisplay          bucket_display.Model
+	selectedBucketInfo         bucket_info.Model
 	selectedBucketDisplayIndex int
 }
 
@@ -77,16 +79,18 @@ var keys = keyMap{
 
 func newModel(rootBucket *gen.BucketMessage) model {
 	return model{
-		keys:              keys,
-		help:              help.New(),
-		inputStyle:        lipgloss.NewStyle().Foreground(lipgloss.Color("#FF75B7")),
-		rootBucketDisplay: bucket_display.New(rootBucket, 0, 0),
+		keys:               keys,
+		help:               help.New(),
+		inputStyle:         lipgloss.NewStyle().Foreground(lipgloss.Color("#FF75B7")),
+		rootBucketDisplay:  bucket_display.New(rootBucket, 0, 0),
+		selectedBucketInfo: bucket_info.New(),
 	}
 }
 
 func (m model) Init() tea.Cmd {
 	return tea.Batch(
 		m.rootBucketDisplay.Init(),
+		m.selectedBucketInfo.Init(),
 	)
 }
 
@@ -111,7 +115,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	return m, nil
+	var selectedBucketInfoCmd tea.Cmd
+	m.selectedBucketInfo, selectedBucketInfoCmd = m.selectedBucketInfo.Update(
+		msg,
+		m.rootBucketDisplay.GetBucketInfoByIndex(m.selectedBucketDisplayIndex),
+	)
+
+	return m, selectedBucketInfoCmd
 }
 
 func (m model) View() tea.View {
@@ -120,13 +130,25 @@ func (m model) View() tea.View {
 	}
 
 	helpView := m.help.View(m.keys)
+	mainWidth := 3 * (m.width / 4)
+	sideWidth := m.width - mainWidth
 
 	mainHeight := m.height - lipgloss.Height(helpView)
 	mainView := lipgloss.
-		NewStyle().Height(mainHeight).MaxHeight(mainHeight).AlignVertical(lipgloss.Top).
+		NewStyle().Height(mainHeight).Width(mainWidth).
+		MaxHeight(mainHeight).AlignVertical(lipgloss.Top).
+		Border(lipgloss.NormalBorder()).
 		Render(m.rootBucketDisplay.View(m.selectedBucketDisplayIndex))
 
-	content := lipgloss.JoinVertical(lipgloss.Left, mainView, helpView)
+	sideView := lipgloss.
+		NewStyle().Height(mainHeight).Width(sideWidth).
+		Border(lipgloss.NormalBorder()).
+		Render(m.selectedBucketInfo.View())
+
+	mainContent := lipgloss.
+		JoinHorizontal(lipgloss.Center, mainView, sideView)
+	content := lipgloss.
+		JoinVertical(lipgloss.Left, mainContent, helpView)
 
 	v := tea.NewView(content)
 	v.AltScreen = true
