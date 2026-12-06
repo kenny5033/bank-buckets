@@ -44,7 +44,8 @@ type model struct {
 	inputStyle lipgloss.Style
 	isQuitting bool
 
-	rootBucketDisplay bucket_display.Model
+	rootBucketDisplay          bucket_display.Model
+	selectedBucketDisplayIndex int
 }
 
 var keys = keyMap{
@@ -79,7 +80,7 @@ func newModel(rootBucket *gen.BucketMessage) model {
 		keys:              keys,
 		help:              help.New(),
 		inputStyle:        lipgloss.NewStyle().Foreground(lipgloss.Color("#FF75B7")),
-		rootBucketDisplay: bucket_display.New(rootBucket),
+		rootBucketDisplay: bucket_display.New(rootBucket, 0, 0),
 	}
 }
 
@@ -103,6 +104,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(msg, m.keys.Quit):
 			m.isQuitting = true
 			return m, tea.Quit
+		case key.Matches(msg, m.keys.Up):
+			m.selectedBucketDisplayIndex = max(0, m.selectedBucketDisplayIndex-1)
+		case key.Matches(msg, m.keys.Down):
+			m.selectedBucketDisplayIndex = min(m.rootBucketDisplay.TotalBucketsCount, m.selectedBucketDisplayIndex+1)
 		}
 	}
 
@@ -119,7 +124,7 @@ func (m model) View() tea.View {
 	mainHeight := m.height - lipgloss.Height(helpView)
 	mainView := lipgloss.
 		NewStyle().Height(mainHeight).MaxHeight(mainHeight).AlignVertical(lipgloss.Top).
-		Render(m.rootBucketDisplay.View())
+		Render(m.rootBucketDisplay.View(m.selectedBucketDisplayIndex))
 
 	content := lipgloss.JoinVertical(lipgloss.Left, mainView, helpView)
 
@@ -145,25 +150,23 @@ func main() {
 		log.Fatalf("Failed to open portfolio: %s", *openResp.Contents)
 	}
 
-	// var addResp gen.AddBucketResponse
-	// if err := rpcClient.CallFor(ctx, &addResp, "addBucket", gen.AddBucketRequest{Name: "test", ParentName: "main", PID: 1, Portion: 50.5}); err != nil {
-	// 	log.Fatalf("RPC error: %v", err)
-	// }
-	// if addResp.Tag == gen.AddBucketFailure {
-	// 	log.Fatalf("Failed to add bucket: %s", *addResp.Contents)
-	// }
+	var addResp gen.AddBucketResponse
+	if err := rpcClient.CallFor(ctx, &addResp, "addBucket", gen.AddBucketRequest{Name: "test", ParentName: "main", PID: *openResp.PID, Portion: 50.5}); err != nil {
+		log.Fatalf("RPC error: %v", err)
+	}
+	if addResp.Tag == gen.AddBucketFailure {
+		log.Fatalf("Failed to add bucket: %s", *addResp.Contents)
+	}
 
-	// var getResp gen.GetPortfolioResponse
-	// if err := rpcClient.CallFor(ctx, &getResp, "getPortfolio", gen.GetPortfolioRequest{ID: 1}); err != nil {
-	// 	log.Fatalf("RPC error: %v", err)
-	// }
-	// if getResp.Tag == gen.GetPortfolioFailure {
-	// 	log.Fatalf("Failed to get portfolio: %s", *getResp.Contents)
-	// }
+	var getResp gen.GetPortfolioResponse
+	if err := rpcClient.CallFor(ctx, &getResp, "getPortfolio", gen.GetPortfolioRequest{ID: 1}); err != nil {
+		log.Fatalf("RPC error: %v", err)
+	}
+	if getResp.Tag == gen.GetPortfolioFailure {
+		log.Fatalf("Failed to get portfolio: %s", *getResp.Contents)
+	}
 
-	// fmt.Printf("%v\n", *getResp.RootBucket)
-
-	if _, err := tea.NewProgram(newModel(openResp.RootBucket)).Run(); err != nil {
+	if _, err := tea.NewProgram(newModel(getResp.RootBucket)).Run(); err != nil {
 		fmt.Printf("Could not start program\n%v\n", err)
 		os.Exit(1)
 	}
