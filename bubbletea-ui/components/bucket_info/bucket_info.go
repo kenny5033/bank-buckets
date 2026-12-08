@@ -20,14 +20,13 @@ func (m Model) Init() tea.Cmd {
 	return nil
 }
 
-func (m Model) Update(msg tea.Msg, bucket *gen.BucketMessage) (Model, tea.Cmd) {
-	m.bucket = bucket
+func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	return m, nil
 }
 
 func (m Model) View() string {
 	if m.bucket == nil {
-		return ""
+		return "No bucket selected"
 	}
 
 	return fmt.Sprintf(
@@ -35,4 +34,8 @@ func (m Model) View() string {
 		m.bucket.Name,
 		m.bucket.Portion, m.bucket.ParentalPortion,
 		m.bucket.Amount, m.bucket.ParentalAmount)
+}
+
+func (m *Model) UpdateBucket(bucket *gen.BucketMessage) {
+	m.bucket = bucket
 }

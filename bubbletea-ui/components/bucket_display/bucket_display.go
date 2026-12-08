@@ -1,37 +1,23 @@
 package bucket_display
 
 import (
-	"strings"
-
+	"bankbuckets/bubbletea-ui/common"
+	"bankbuckets/bubbletea-ui/components/bankbuckets_keys"
 	"bankbuckets/bubbletea-ui/gen"
 
+	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 )
 
 type Model struct {
-	bucket            *gen.BucketMessage
-	subBucketDisplays []Model
-	indent            int
-	index             int
-
-	TotalBucketsCount int
+	bucketArray   []common.BucketArrayElement
+	selectedIndex int
 }
 
-func New(b *gen.BucketMessage, indent, index int) Model {
-	totalCount := 0
-	subs := make([]Model, 0, len(b.SubBuckets))
-	for _, sub := range b.SubBuckets {
-		subs = append(subs, New(&sub, indent+1, index+1))
-		totalCount += 1
-	}
-
+func New(b *gen.BucketMessage) Model {
 	return Model{
-		bucket:            b,
-		indent:            indent,
-		subBucketDisplays: subs,
-		TotalBucketsCount: totalCount,
-		index:             index,
+		bucketArray: common.BucketTreeToArray(*b),
 	}
 }
 
@@ -40,35 +26,37 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		switch {
+		case key.Matches(msg, bankbuckets_keys.Keys.Up):
+			m.selectedIndex = max(0, m.selectedIndex-1)
+		case key.Matches(msg, bankbuckets_keys.Keys.Down):
+			m.selectedIndex = min(len(m.bucketArray)-1, m.selectedIndex+1)
+		}
+	}
+
 	return m, nil
 }
 
-func (m Model) View(selectedIndex int) string {
-	line := strings.Repeat(" ", m.indent) + m.bucket.Name
+func (m Model) View() string {
+	subs := make([]string, 0, len(m.bucketArray))
 
-	if m.index == selectedIndex {
-		line = lipgloss.NewStyle().Reverse(true).Render(line)
+	for i, sub := range m.bucketArray {
+		subs = append(
+			subs,
+			lipgloss.NewStyle().
+				Reverse(i == m.selectedIndex).MarginLeft(sub.Depth).
+				Render(sub.Name),
+		)
 	}
 
-	bLines := make([]string, 0, 1+len(m.subBucketDisplays))
-	bLines = append(bLines, line)
-
-	for _, sub := range m.subBucketDisplays {
-		bLines = append(bLines, sub.View(selectedIndex))
-	}
-
-	return strings.Join(bLines, "\n")
+	return lipgloss.JoinVertical(
+		lipgloss.Left,
+		subs...,
+	)
 }
 
-func (m Model) GetBucketInfoByIndex(index int) *gen.BucketMessage {
-	if m.index == index {
-		return m.bucket
-	}
-
-	for _, sub := range m.subBucketDisplays {
-		if res := sub.GetBucketInfoByIndex(index); res != nil {
-			return res
-		}
-	}
-	return nil
+func (m *Model) SelectedIndex() int {
+	return m.selectedIndex
 }
