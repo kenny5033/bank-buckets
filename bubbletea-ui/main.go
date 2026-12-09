@@ -6,12 +6,15 @@ import (
 	"log"
 	"os"
 
+	"bankbuckets/bubbletea-ui/common"
+	"bankbuckets/bubbletea-ui/components/amount_form"
 	"bankbuckets/bubbletea-ui/components/bankbuckets_keys"
 	"bankbuckets/bubbletea-ui/components/portfolio_display"
 	"bankbuckets/bubbletea-ui/gen"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/ybbus/jsonrpc/v3"
 )
@@ -19,23 +22,36 @@ import (
 type model struct {
 	width      int
 	height     int
-	inputStyle lipgloss.Style
+	theme      lipgloss.Style
 	isQuitting bool
+	state      modelState
 
 	rpcClient  jsonrpc.RPCClient
 	rpcContext context.Context
 
 	help             bankbuckets_keys.Model
 	portfolioDisplay portfolio_display.Model
+	amountForm       amount_form.Model
 }
+
+type modelState int
+
+const (
+	portfolio modelState = iota
+	amountForm
+	newBucketForm
+	updateBucketForm
+)
 
 func newModel(rootBucket *gen.BucketMessage, rpcClient jsonrpc.RPCClient, rpcContext context.Context) model {
 	return model{
-		inputStyle:       lipgloss.NewStyle().Foreground(lipgloss.Color("#FF75B7")),
+		theme:            lipgloss.NewStyle().Foreground(lipgloss.Color("#F0E9D6")).Background(lipgloss.Color("#304045")),
+		state:            portfolio,
 		rpcClient:        rpcClient,
 		rpcContext:       rpcContext,
 		help:             bankbuckets_keys.New(),
 		portfolioDisplay: portfolio_display.New(1, rootBucket),
+		amountForm:       amount_form.New(func(x amount_form.FormData) tea.Cmd { return nil }),
 	}
 }
 
@@ -43,6 +59,7 @@ func (m model) Init() tea.Cmd {
 	return tea.Batch(
 		m.help.Init(),
 		m.portfolioDisplay.Init(),
+		m.amountForm.Init(),
 	)
 }
 
@@ -51,12 +68,34 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-
+		m.portfolioDisplay.SetWidth(m.width)
+		m.portfolioDisplay.SetHeight(m.height)
 	case tea.KeyPressMsg:
 		switch {
 		case key.Matches(msg, bankbuckets_keys.Keys.Quit):
 			m.isQuitting = true
 			return m, tea.Quit
+		}
+	}
+
+	var cmds []tea.Cmd
+
+	switch m.state {
+	case portfolio:
+		cmds = append(cmds, m.portfolioUpdate(msg))
+	case amountForm:
+		cmds = append(cmds, m.amountFormUpdate(msg))
+	}
+
+	return m, tea.Batch(cmds...)
+}
+
+func (m *model) portfolioUpdate(msg tea.Msg) tea.Cmd {
+	if msg, ok := msg.(tea.KeyPressMsg); ok {
+		switch {
+		case key.Matches(msg, bankbuckets_keys.Keys.Add):
+			m.amountForm.Reset()
+			m.state = amountForm
 		}
 	}
 
@@ -67,7 +106,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.portfolioDisplay, cmd = m.portfolioDisplay.Update(msg)
 	cmds = append(cmds, cmd)
 
-	return m, tea.Batch(cmds...)
+	return tea.Batch(cmds...)
+}
+
+func (m *model) amountFormUpdate(msg tea.Msg) tea.Cmd {
+	var cmd tea.Cmd
+	m.amountForm, cmd = m.amountForm.Update(msg)
+
+	if m.amountForm.State != huh.StateNormal {
+		m.state = portfolio
+	}
+
+	return cmd
 }
 
 func (m model) View() tea.View {
@@ -77,10 +127,18 @@ func (m model) View() tea.View {
 
 	helpView := m.help.View()
 	mainHeight := m.height - lipgloss.Height(helpView)
-	portfolioView := lipgloss.NewStyle().Height(mainHeight).Render(m.portfolioDisplay.View())
+	portfolioView := m.theme.Height(mainHeight).Render(m.portfolioDisplay.View())
 
 	content := lipgloss.
 		JoinVertical(lipgloss.Center, portfolioView, helpView)
+
+	switch m.state {
+	case portfolio:
+		break
+	case amountForm:
+		f := m.theme.Border(lipgloss.NormalBorder()).Render(m.amountForm.View())
+		content = common.NewCenteredCompositor(content, f).Render()
+	}
 
 	v := tea.NewView(content)
 	v.AltScreen = true
@@ -108,9 +166,6 @@ func main() {
 		}
 	}
 
-	if _, err := rpcClient.Call(ctx, "addBucket", gen.AddBucketRequest{Name: "test", ParentName: "main", PID: 1, Portion: 50.5}); err != nil {
-		log.Fatalf("RPC error: %v", err)
-	}
 	if _, err := rpcClient.Call(ctx, "addBucket", gen.AddBucketRequest{Name: "other", ParentName: "main", PID: 1, Portion: 10.33}); err != nil {
 		log.Fatalf("RPC error: %v", err)
 	}

@@ -12,6 +12,7 @@ import (
 
 type Model struct {
 	width           int
+	height          int
 	pID             int
 	rootBucket      *gen.BucketMessage
 	rootBucketArray []common.BucketArrayElement
@@ -38,11 +39,6 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.WindowSizeMsg:
-		m.width = msg.Width
-	}
-
 	var cmds []tea.Cmd
 	var cmd tea.Cmd
 	m.rootBucketDisplay, cmd = m.rootBucketDisplay.Update(msg)
@@ -72,4 +68,12 @@ func (m Model) View() string {
 
 	return lipgloss.
 		JoinHorizontal(lipgloss.Top, mainView, sideView)
+}
+
+func (m *Model) SetWidth(width int) {
+	m.width = width
+}
+
+func (m *Model) SetHeight(height int) {
+	m.height = height
 }

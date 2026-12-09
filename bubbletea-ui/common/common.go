@@ -5,6 +5,8 @@ import (
 	"slices"
 
 	"bankbuckets/bubbletea-ui/gen"
+
+	"charm.land/lipgloss/v2"
 )
 
 type BucketArrayElement struct {
@@ -41,4 +43,14 @@ func BucketTreeToArray(root gen.BucketMessage) []BucketArrayElement {
 	}
 
 	return bucketArray
+}
+
+func NewCenteredCompositor(base, upper string) *lipgloss.Compositor {
+	return lipgloss.NewCompositor(
+		lipgloss.NewLayer(base),
+		lipgloss.NewLayer(upper).
+			X(lipgloss.Width(base)/2-lipgloss.Width(upper)/2).
+			Y(lipgloss.Height(base)/2-lipgloss.Height(upper)/2).
+			Z(1),
+	)
 }
